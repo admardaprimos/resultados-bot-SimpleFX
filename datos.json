@@ -1,8 +1,8 @@
 {
  "saldo": 10000.0,
- "equidad": 10000.0,
+ "equidad": 9999.93,
  "divisa": "EUR",
- "actualizado": "2026-12-29T13:52:07.570910+00:00",
+ "actualizado": "2026-12-29T15:20:42.086206+00:00",
  "cuenta": "DEMO",
  "operaciones": []
 }
