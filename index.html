@@ -1,0 +1,43 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ruptura de rango: resultados</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Semi+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2f5;--card:#fff;--ink:#14283c;--mut:#5d7083;--line:#d3dde5;--up:#087f6d;--down:#c23a4b}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1b27;--card:#172635;--ink:#e6eef5;--mut:#93a7ba;--line:#2a3d50;--up:#3cc6ad;--down:#ff7b88}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,sans-serif}main{max-width:1000px;margin:auto;padding:24px 16px}
+h1,h2,b{font-family:'Barlow Semi Condensed',sans-serif;font-weight:600}h1{font-size:2rem;margin:0}h2{margin:32px 0 8px}p{margin:4px 0;color:var(--mut)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:12px;overflow-x:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.kpis div{background:var(--card);padding:12px}.kpis b{display:block;font-size:1.7rem}.kpis span{color:var(--mut)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 16px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}td,th{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
+.up{color:var(--up)}.down{color:var(--down)}svg{width:100%;height:auto}select{font:inherit;padding:4px;margin:0 8px 8px 0;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+</style></head><body><main>
+<h1>Ruptura de rango en US100 y US500</h1><p id="meta">Cargando resultados…</p>
+<div class="box"><svg id="curva" viewBox="0 0 960 300" role="img" aria-label="Resultado acumulado en R"></svg></div>
+<p>Resultado acumulado en R. +1R equivale a ganar lo arriesgado en una operación.</p>
+<h2>Estadísticas</h2><div class="kpis" id="kpis"></div>
+<div class="cols" id="grupos"></div>
+<h2>Operaciones</h2><select id="fs" aria-label="Índice"><option value="">Todos los índices</option><option>US100</option><option>US500</option></select><select id="fl" aria-label="Dirección"><option value="">Compras y ventas</option><option value="BUY">Compras</option><option value="SELL">Ventas</option></select>
+<div class="box"><table id="ops"></table></div>
+<p style="margin-top:24px">Resultados pasados, sin garantía de resultados futuros. No es asesoramiento financiero.</p>
+</main><script>
+const $=id=>document.getElementById(id),sum=a=>a.reduce((x,y)=>x+y,0),sg=v=>v==null?'–':(v>0?'+':'')+v.toFixed(2)+'R',cls=v=>v>0?'up':v<0?'down':'';
+const fecha=t=>new Date(t).toLocaleString('es-ES',{timeZone:'Europe/Madrid',dateStyle:'short',timeStyle:'short'});
+function stats(a){const r=a.map(o=>o.r).filter(x=>x!=null),g=r.filter(x=>x>0),p=r.filter(x=>x<0);let c=0,max=0,dd=0,w=0,l=0,mw=0,ml=0;
+for(const x of r){c+=x;max=Math.max(max,c);dd=Math.max(dd,max-c);w=x>0?w+1:0;l=x<0?l+1:0;mw=Math.max(mw,w);ml=Math.max(ml,l)}
+return{n:r.length,t:sum(r),ac:r.length?100*g.length/r.length:0,pf:p.length?(sum(g)/-sum(p)).toFixed(2):'–',mg:g.length?sum(g)/g.length:null,mp:p.length?sum(p)/p.length:null,dd,mw,ml}}
+function tabla(titulo,a,clave){const m=new Map;for(const o of a){const k=clave(o);m.set(k,[...(m.get(k)||[]),o])}
+return `<section><h2>${titulo}</h2><div class="box"><table><tr><th></th><th>Ops.</th><th>Aciertos</th><th>Total</th></tr>${[...m].map(([k,v])=>{const s=stats(v);return `<tr><td>${k}</td><td>${s.n}</td><td>${s.ac.toFixed(0)}%</td><td class="${cls(s.t)}">${sg(s.t)}</td></tr>`}).join('')}</table></div></section>`}
+function curva(a){let c=0;const v=[0,...a.filter(o=>o.r!=null).map(o=>c+=o.r)],lo=Math.min(...v,-1),hi=Math.max(...v,1),x=i=>50+i*(900/Math.max(v.length-1,1)),y=n=>280-(n-lo)/(hi-lo)*260;
+$('curva').innerHTML=[lo,0,hi].map(n=>`<line x1="50" x2="950" y1="${y(n)}" y2="${y(n)}" stroke="var(--line)"/><text x="0" y="${y(n)+4}" fill="var(--mut)" font-size="13">${n.toFixed(1)}R</text>`).join('')+`<polyline fill="none" stroke="var(--${c<0?'down':'up'})" stroke-width="3" points="${v.map((n,i)=>x(i)+','+y(n)).join(' ')}"/>`}
+let D=[];
+function lista(){const a=D.filter(o=>(!$('fs').value||o.simbolo==$('fs').value)&&(!$('fl').value||o.lado==$('fl').value)).reverse();
+$('ops').innerHTML='<tr><th>Cierre</th><th>Índice</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Resultado</th></tr>'+(a.map(o=>`<tr><td>${fecha(o.cierre)}</td><td>${o.simbolo}</td><td>${o.lado=='BUY'?'Compra':'Venta'}</td><td>${o.entrada??'–'}</td><td>${o.salida??'–'}</td><td class="${cls(o.r)}">${sg(o.r)}${o.estimado?' *':''}</td></tr>`).join('')||'<tr><td colspan="6">Todavía no hay operaciones cerradas.</td></tr>')}
+fetch('datos.json?'+Date.now()).then(r=>r.json()).then(j=>{D=j.operaciones;const s=stats(D);
+$('meta').textContent=`Cuenta ${j.cuenta=='LIVE'?'real':'demo'}. Actualizado: ${fecha(j.actualizado)}`+(D.some(o=>o.estimado)?'. * Resultado estimado por el signo (+1R o −1R).':'');
+$('kpis').innerHTML=[['Resultado total',sg(s.t)],['Operaciones',s.n],['Aciertos',s.ac.toFixed(1)+'%'],['Profit factor',s.pf],['Ganancia media',sg(s.mg)],['Pérdida media',sg(s.mp)],['Peor caída',s.dd.toFixed(2)+'R'],['Mejor racha',s.mw+' ganadas'],['Peor racha',s.ml+' perdidas']].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('');
+const d=t=>new Date(t),es=(t,f)=>d(t).toLocaleDateString('es-ES',{timeZone:'Europe/Madrid',...f});
+$('grupos').innerHTML=tabla('Por índice',D,o=>o.simbolo)+tabla('Por dirección',D,o=>o.lado=='BUY'?'Compra':'Venta')+tabla('Por mes',D,o=>es(o.cierre,{month:'long',year:'numeric'}))+tabla('Por día de la semana',D,o=>es(o.cierre,{weekday:'long'}))+tabla('Por día',D.slice(-60),o=>es(o.cierre,{}));
+curva(D);lista()}).catch(()=>$('meta').textContent='No se pudieron cargar los resultados. Vuelve a intentarlo en unos minutos.');
+$('fs').onchange=$('fl').onchange=lista;
+</script></body></html>
