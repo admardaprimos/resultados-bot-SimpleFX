@@ -15,15 +15,20 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;whit
 .dona{display:block;max-width:190px;margin:auto}.dona text{fill:var(--ink);font-size:8px}
 select{font:inherit;padding:6px 10px;margin:0 8px 8px 0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 .tabs{display:flex;gap:8px;margin-bottom:24px}.tabs a{color:var(--mut);text-decoration:none;padding:8px 16px;border:1px solid var(--line);border-radius:999px}.tabs a[aria-current]{background:var(--acc);border-color:var(--acc);color:#0a1020}
-</style></head><body><main>
+.meses{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}.cal{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center}
+.cal span,.cal div{border-radius:6px;padding:4px 0;font-size:.8rem}.cal div{background:var(--bg);color:var(--mut);min-height:40px}.cal div.up,.cal div.down,.cal div.cero{color:#0a1020}.cal div.up{background:var(--up)}.cal div.down{background:var(--down)}.cal div.cero{background:var(--mut)}.cal div.vacio{background:none}
+#aviso{border-color:var(--down);color:var(--down)}</style></head><body><main>
 <nav class="tabs"><a href="index.html" aria-current="page">SimpleFX</a><a href="historico.html">Histórico</a></nav>
 <h1>Estrategia Cajitas US100 y SP500</h1><p id="meta">Cargando resultados…</p>
+<div class="box" id="aviso" hidden style="margin:0 0 16px"></div>
 <div class="kpis" id="kpis"></div>
+<section class="box"><h2>Evolución del saldo</h2><div id="saldo"></div></section>
 <section class="box"><h2>Resultado acumulado</h2><svg id="curva" viewBox="0 0 960 300" role="img" aria-label="Resultado acumulado en R"></svg><span>+1R equivale a ganar lo arriesgado en una operación.</span></section>
 <div class="cols"><section class="box"><h2>Aciertos y fallos</h2><div id="dona"></div></section>
 <section class="box"><h2>Resultado por día</h2><div id="dias"></div></section>
 <section class="box"><h2>Resultado por índice</h2><div id="indices"></div></section>
 <section class="box"><h2>Resultado por mes</h2><div id="meses"></div></section></div>
+<section class="box" id="calendario"></section>
 <div class="cols" id="grupos"></div>
 <section class="box"><h2>Operaciones</h2><select id="fs" aria-label="Índice"><option value="">Todos los índices</option><option>US100</option><option>US500</option></select><select id="fl" aria-label="Dirección"><option value="">Compras y ventas</option><option value="BUY">Compras</option><option value="SELL">Ventas</option></select>
 <table id="ops"></table></section>
@@ -44,6 +49,18 @@ function barras(id,a,clave){const m=new Map;for(const o of a)if(o.r!=null)m.set(
 const d=[...m].slice(-20),M=Math.max(...d.map(x=>Math.abs(x[1])),1),w=400/Math.max(d.length,1),b=Math.min(w*.6,60);
 $(id).innerHTML=d.length?`<svg viewBox="0 0 400 220"><line x1="0" x2="400" y1="100" y2="100" stroke="var(--line)"/>`+d.map(([k,v],i)=>{const h=Math.abs(v)/M*75,cx=i*w+w/2;return `<g><title>${k}: ${sg(v)}</title><rect x="${cx-b/2}" y="${v>=0?100-h:100}" width="${b}" height="${h}" rx="3" fill="var(--${v>=0?'up':'down'})"/>${d.length<8?`<text text-anchor="middle" x="${cx}" y="${v>=0?92-h:114+h}">${sg(v)}</text>`:''}${d.length<8||i%Math.ceil(d.length/6)==0?`<text text-anchor="middle" x="${cx}" y="214">${k}</text>`:''}</g>`}).join('')+'</svg>':vacio}
 function dona(s){$('dona').innerHTML=s.n?`<svg class="dona" viewBox="0 0 42 42"><circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--down)" stroke-width="5"/><circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--up)" stroke-width="5" stroke-dasharray="${s.ac} ${100-s.ac}" stroke-dashoffset="25"/><text x="21" y="24" text-anchor="middle">${s.ac.toFixed(0)}%</text></svg><p style="text-align:center">Porcentaje de operaciones ganadas</p>`:vacio}
+function calendario(D){const dia=new Map;for(const o of D){const k=o.dia.toISOString().slice(0,10);dia.set(k,(dia.get(k)||0)+o.r)}
+const meses=[...new Set([...dia.keys()].sort().map(k=>k.slice(0,7)))];
+return `<h2>Calendario de resultados</h2><div class="meses">${meses.map(m=>{const [a,n]=m.split('-').map(Number),ult=new Date(Date.UTC(a,n,0)).getUTCDate();let c=['L','M','X','J','V'].map(x=>`<span>${x}</span>`).join(''),primero=true;
+for(let d=1;d<=ult;d++){const f=new Date(Date.UTC(a,n-1,d)),w=f.getUTCDay();if(w==0||w==6)continue;if(primero){c+='<div class="vacio"></div>'.repeat(w-1);primero=false}
+const v=dia.get(f.toISOString().slice(0,10));c+=`<div class="${v==null?'':v>0?'up':v<0?'down':'cero'}">${d}${v==null?'':'<br>'+(v>0?'+':'')+Math.round(v*100)/100+'R'}</div>`}
+return `<div><h2>${txt(new Date(Date.UTC(a,n-1,1)),{month:'long',year:'numeric'})}</h2><div class="cal">${c}</div></div>`}).join('')}</div><p>Cada operación cuenta en su día de cierre. Gris: el día quedó a cero.</p>`}
+const txt=(d,f)=>d.toLocaleDateString('es-ES',{timeZone:'UTC',...f});
+function gSaldo(h,divisa){if(!h.length)return '<p>Aparecerá con la próxima actualización.</p>';
+const v=h.flatMap(x=>[x.saldo,x.equidad]),m=Math.max((Math.max(...v)-Math.min(...v))*.1,1),lo=Math.min(...v)-m,hi=Math.max(...v)+m,x=i=>h.length>1?90+i*860/(h.length-1):520,y=n=>240-(n-lo)/(hi-lo)*220,f=n=>Math.round(n).toLocaleString('es-ES'),dm=d=>d.slice(8)+'/'+d.slice(5,7);
+return `<p><span style="color:var(--acc)">●</span> Saldo &nbsp; <span style="color:var(--up)">●</span> Equidad (${divisa})</p><svg viewBox="0 0 960 280" role="img" aria-label="Evolución del saldo y la equidad">`+[lo,(lo+hi)/2,hi].map(n=>`<line x1="90" x2="950" y1="${y(n)}" y2="${y(n)}" stroke="var(--line)"/><text x="0" y="${y(n)+4}">${f(n)}</text>`).join('')+[['saldo','acc'],['equidad','up']].map(([k,c])=>`<polyline fill="none" stroke="var(--${c})" stroke-width="3" points="${h.map((p,i)=>x(i)+','+y(p[k])).join(' ')}"/>`+h.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[k])}" r="4" fill="var(--${c})"><title>${dm(p.fecha)}: ${f(p[k])}</title></circle>`).join('')).join('')+`<text x="90" y="270">${dm(h[0].fecha)}</text>${h.length>1?`<text x="950" y="270" text-anchor="end">${dm(h[h.length-1].fecha)}</text>`:''}</svg>`}
+// dias de lunes a viernes completos sin actualizar
+function atraso(t){const d=new Date(t),hoy=new Date();d.setHours(0,0,0,0);hoy.setHours(0,0,0,0);let n=0;for(d.setDate(d.getDate()+1);d<hoy;d.setDate(d.getDate()+1))if(d.getDay()%6)n++;return n}
 let D=[];
 function lista(){const a=D.filter(o=>(!$('fs').value||o.simbolo==$('fs').value)&&(!$('fl').value||o.lado==$('fl').value)).reverse();
 $('ops').innerHTML='<tr><th>Cierre</th><th>Índice</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Resultado</th></tr>'+(a.map(o=>`<tr><td>${fecha(o.cierre)}</td><td>${o.simbolo}</td><td>${o.lado=='BUY'?'Compra':'Venta'}</td><td>${o.entrada??'–'}</td><td>${o.salida??'–'}</td><td class="${cls(o.r)}">${sg(o.r)}${o.estimado?' *':''}</td></tr>`).join('')||'<tr><td colspan="6">Todavía no hay operaciones cerradas.</td></tr>')}
@@ -54,6 +71,8 @@ $('kpis').innerHTML=[['Saldo',din(j.saldo)],['Equidad',din(j.equidad)],['Resulta
 const d=t=>new Date(t),es=(t,f)=>d(t).toLocaleDateString('es-ES',{timeZone:'Europe/Madrid',...f});
 $('grupos').innerHTML=tabla('Por dirección',D,o=>o.lado=='BUY'?'Compra':'Venta')+tabla('Por día de la semana',D,o=>es(o.cierre,{weekday:'long'}));
 barras('dias',D,o=>es(o.cierre,{day:'2-digit',month:'2-digit'}));barras('indices',D,o=>o.simbolo);barras('meses',D,o=>es(o.cierre,{month:'short',year:'2-digit'}));dona(s);
-curva(D);lista()}).catch(()=>$('meta').textContent='No se pudieron cargar los resultados. Vuelve a intentarlo en unos minutos.');
+curva(D);lista();$('saldo').innerHTML=gSaldo(j.historial||[],j.divisa);
+$('calendario').innerHTML=D.some(o=>o.r!=null)?calendario(D.filter(o=>o.r!=null).map(o=>({r:o.r,dia:new Date(new Date(o.cierre).toLocaleDateString('sv-SE',{timeZone:'Europe/Madrid'})+'T00:00Z')}))):'<h2>Calendario de resultados</h2><p>Aparecerá con la primera operación cerrada.</p>';
+const at=atraso(j.actualizado);if(at>=2){$('aviso').hidden=false;$('aviso').textContent=`⚠ Datos sin actualizar desde el ${fecha(j.actualizado)}: ${at} días hábiles sin subida.`}}).catch(()=>$('meta').textContent='No se pudieron cargar los resultados. Vuelve a intentarlo en unos minutos.');
 $('fs').onchange=$('fl').onchange=lista;
 </script></body></html>
