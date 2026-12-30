@@ -15,7 +15,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;whit
 .dona{display:block;max-width:190px;margin:auto}.dona text{fill:var(--ink);font-size:8px}
 select{font:inherit;padding:6px 10px;margin:0 8px 8px 0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
 .tabs{display:flex;gap:8px;margin-bottom:24px}.tabs a{color:var(--mut);text-decoration:none;padding:8px 16px;border:1px solid var(--line);border-radius:999px}.tabs a[aria-current]{background:var(--acc);border-color:var(--acc);color:#0a1020}
-.meses{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}.cal{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center}
+.meses{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}.cal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;text-align:center}
 .cal span,.cal div{border-radius:6px;padding:4px 0;font-size:.8rem}.cal div{background:var(--bg);color:var(--mut);min-height:40px}.cal div.up,.cal div.down,.cal div.cero{color:#0a1020}.cal div.up{background:var(--up)}.cal div.down{background:var(--down)}.cal div.cero{background:var(--mut)}.cal div.vacio{background:none}
 </style></head><body><main>
 <nav class="tabs"><a href="index.html">SimpleFX</a><a href="historico.html" aria-current="page">Histórico</a></nav>
@@ -101,7 +101,7 @@ function calendario(D){const dia=new Map;for(const o of D){const k=o.dia.toISOSt
 const meses=[...new Set([...dia.keys()].sort().map(k=>k.slice(0,7)))];
 return `<h2>Calendario de resultados</h2><div class="meses">${meses.map(m=>{const [a,n]=m.split('-').map(Number),ult=new Date(Date.UTC(a,n,0)).getUTCDate();let c=['L','M','X','J','V'].map(x=>`<span>${x}</span>`).join(''),primero=true;
 for(let d=1;d<=ult;d++){const f=new Date(Date.UTC(a,n-1,d)),w=f.getUTCDay();if(w==0||w==6)continue;if(primero){c+='<div class="vacio"></div>'.repeat(w-1);primero=false}
-const v=dia.get(f.toISOString().slice(0,10));c+=`<div class="${v==null?'':v>0?'up':v<0?'down':'cero'}">${d}${v==null?'':'<br>'+(v>0?'+':'')+v+'R'}</div>`}
+const v=dia.get(f.toISOString().slice(0,10));c+=`<div class="${v==null?'':v>0?'up':v<0?'down':'cero'}">${d}${v==null?'':'<br>'+(v>0?'+':'')+Math.round(v*100)/100+'R'}</div>`}
 return `<div><h2>${txt(new Date(Date.UTC(a,n-1,1)),{month:'long',year:'numeric'})}</h2><div class="cal">${c}</div></div>`}).join('')}</div><p>Cada operación cuenta en su día de entrada. Gris: el día quedó a cero.</p>`}
 function mismoDia(D){const dias=new Map;for(const o of D){const k=o.dia.toISOString().slice(0,10);dias.set(k,{...dias.get(k),[o.simbolo]:o.r})}
 const par=[...dias.values()].filter(x=>x.US100&&x.SP500),n=par.length;
