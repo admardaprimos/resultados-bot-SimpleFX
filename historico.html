@@ -26,6 +26,7 @@ select{font:inherit;padding:6px 10px;margin:0 8px 8px 0;background:var(--bg);col
 <section class="box"><h2>Por dirección</h2><div id="lado"></div></section>
 <section class="box"><h2>Por mes</h2><div id="meses"></div></section></div>
 <div class="cols" id="grupos"></div>
+<section class="box" id="cierres"></section>
 <p style="margin-top:24px">Registro histórico de la estrategia, distinto de las operaciones del bot. Resultados pasados, sin garantía de resultados futuros. No es asesoramiento financiero.</p>
 </main>
 <script src="candado.js"></script>
@@ -60,13 +61,19 @@ ops.push({simbolo:s,dia,cierre:cuando(fin)||dia,lado,momento,r:R=='TP'?1:-1,rang
 r22:momento=='+18h'?null:si(antes)?(R=='TP'?1:-1):typeof p22=='number'?(lado=='Compra'?p22-max:min-p22)/(max-min):null})}}
 return{ops:ops.sort((x,y)=>x.cierre-y.cierre),...extra}}
 const txt=(d,f)=>d.toLocaleDateString('es-ES',{timeZone:'UTC',...f});
+function cuadroCierres(D){const T=['Mismo día','Día siguiente','Más tarde'],dmy=d=>txt(d,{day:'2-digit',month:'2-digit'});
+const tipo=o=>{const n=new Date(o.dia);n.setUTCHours(0,0,0,0);if(txt(o.cierre)==txt(n))return 0;do n.setUTCDate(n.getUTCDate()+1);while(n.getUTCDay()%6==0);return txt(o.cierre)==txt(n)?1:2};
+const res=o=>`<td class="${cls(o.r)}">${o.r>0?'TP':'SL'}</td>`;
+const filas=T.map((t,i)=>{const v=D.filter(o=>tipo(o)==i),g=v.filter(o=>o.r>0).length;return `<tr><td>${t}</td><td>${v.length}</td><td class="up">${g}</td><td class="down">${v.length-g}</td><td>${v.length?Math.round(100*g/v.length):0}%</td></tr>`}).join('');
+const detalle=D.map(o=>`<tr><td>${o.simbolo}</td><td>${dmy(o.dia)}</td><td>${dmy(o.cierre)} ${o.cierre.toISOString().slice(11,16)}</td><td>${T[tipo(o)]}</td>${res(o)}</tr>`).reverse().join('');
+return `<h2>¿Cuándo se cerraron?</h2><table><tr><th>Cierre</th><th>Ops.</th><th>TP</th><th>SL</th><th>Aciertos</th></tr>${filas}</table><p>«Día siguiente» es el siguiente día de lunes a viernes.</p><details><summary>Ver las ${D.length} operaciones</summary><table><tr><th>Índice</th><th>Entrada</th><th>Cierre</th><th>Cuándo</th><th>Resultado</th></tr>${detalle}</table></details>`}
 function pintar({ops:D,abiertas,sin},riesgo){const s=stats(D),n=s.n,p=s.ac/100,z=1.96,den=1+z*z/n,c=(p+z*z/2/n)/den,e=z*Math.sqrt(p*(1-p)/n+z*z/4/n/n)/den;
 if(!n)throw Error('El Excel no tiene operaciones cerradas');
 const dias=D.map(o=>o.dia).sort((a,b)=>a-b);
 $('meta').textContent=`Del ${txt(dias[0])} al ${txt(dias[n-1])}. ${abiertas} abiertas y ${sin} sin ejecución, no incluidas.`;
 const k=D.filter(o=>o.r22!=null);
 $('kpis').innerHTML=[['Resultado total',sg(s.t)],['Operaciones',n],['Aciertos',s.ac.toFixed(1)+'%'],['Estimado con '+riesgo+' $ por operación',(s.t*riesgo).toLocaleString('es-ES')+' $'],['Factor de beneficio',s.pf],['Expectativa por operación',sg(s.t/n)],['Peor caída',s.dd+'R'],['Peor racha',s.ml+' SL seguidos'],['Intervalo 95% de acierto',Math.round(100*(c-e))+'–'+Math.round(100*(c+e))+'%']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
-curva(D);dona(s);
+curva(D);dona(s);$('cierres').innerHTML=cuadroCierres(D);
 barras('indices',D,o=>o.simbolo);barras('lado',D,o=>o.lado);barras('meses',D,o=>txt(o.cierre,{month:'short',year:'2-digit'}));
 barras('momento',[...D].sort((a,b)=>a.momento.localeCompare(b.momento,'es',{numeric:true})),o=>o.momento);
 barras('semana',[...D].sort((a,b)=>a.dia.getUTCDay()-b.dia.getUTCDay()),o=>txt(o.dia,{weekday:'short'}));
@@ -74,7 +81,6 @@ const q=D.map(o=>o.rango).sort((a,b)=>a-b),corte=f=>{const i=(n-1)*f,l=Math.floo
 const filtro=[0,.5,.6,.7,.8,.9,1,1.2].map(m=>{const v=D.filter(o=>o.rango*100>=m),x=stats(v);return x.n?`<tr><td>≥ ${m}%</td><td>${x.n}</td><td>${x.ac.toFixed(0)}%</td><td class="${cls(x.t)}">${sg(x.t)}</td></tr>`:''}).join('');
 $('grupos').innerHTML=tabla('Tamaño del rango',[...D].sort((a,b)=>a.rango-b.rango),o=>o.rango<=c1?'Pequeño':o.rango<=c2?'Medio':'Grande')
 +`<section class="box"><h2>Filtro por rango mínimo</h2><table><tr><th>Rango</th><th>Ops.</th><th>Aciertos</th><th>Total</th></tr>${filtro}</table></section>`
-+tabla('Duración',D,o=>txt(o.cierre)==txt(o.dia)?'Mismo día':'1 día o más')
 +`<section class="box"><h2>¿Y cerrando a las 22:00?</h2><p>Sobre ${k.length} entradas de 16 a 18h:</p><table><tr><td>Esperando a TP o SL</td><td>${sg(sum(k.map(o=>o.r)))}</td></tr><tr><td>Cerrando a las 22:00</td><td>${sg(sum(k.map(o=>o.r22)))}</td></tr></table></section>`}
 abrir('historico.enc').then(b=>{const wb=XLSX.read(b);pintar(leer(wb),wb.Sheets.Dashboard?.D10?.v||100)}).catch(e=>$('meta').textContent='No se pudo cargar el histórico. '+e.message);
 </script></body></html>
