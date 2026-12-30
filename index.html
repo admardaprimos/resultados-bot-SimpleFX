@@ -14,7 +14,9 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;whit
 .up{color:var(--up)}.down{color:var(--down)}svg{width:100%;height:auto;display:block}text{fill:var(--mut);font-size:13px}
 .dona{display:block;max-width:190px;margin:auto}.dona text{fill:var(--ink);font-size:8px}
 select{font:inherit;padding:6px 10px;margin:0 8px 8px 0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px}
+.tabs{display:flex;gap:8px;margin-bottom:24px}.tabs a{color:var(--mut);text-decoration:none;padding:8px 16px;border:1px solid var(--line);border-radius:999px}.tabs a[aria-current]{background:var(--acc);border-color:var(--acc);color:#0a1020}
 </style></head><body><main>
+<nav class="tabs"><a href="index.html" aria-current="page">Bot en directo</a><a href="historico.html">Histórico</a></nav>
 <h1>Ruptura de rango en US100 y US500</h1><p id="meta">Cargando resultados…</p>
 <div class="kpis" id="kpis"></div>
 <section class="box"><h2>Resultado acumulado</h2><svg id="curva" viewBox="0 0 960 300" role="img" aria-label="Resultado acumulado en R"></svg><span>+1R equivale a ganar lo arriesgado en una operación.</span></section>
@@ -26,7 +28,8 @@ select{font:inherit;padding:6px 10px;margin:0 8px 8px 0;background:var(--bg);col
 <section class="box"><h2>Operaciones</h2><select id="fs" aria-label="Índice"><option value="">Todos los índices</option><option>US100</option><option>US500</option></select><select id="fl" aria-label="Dirección"><option value="">Compras y ventas</option><option value="BUY">Compras</option><option value="SELL">Ventas</option></select>
 <table id="ops"></table></section>
 <p style="margin-top:24px">Resultados pasados, sin garantía de resultados futuros. No es asesoramiento financiero.</p>
-</main><script>
+</main><script src="candado.js"></script>
+<script>
 const $=id=>document.getElementById(id),sum=a=>a.reduce((x,y)=>x+y,0),sg=v=>v==null?'–':(v>0?'+':'')+v.toFixed(2)+'R',cls=v=>v>0?'up':v<0?'down':'';
 const fecha=t=>new Date(t).toLocaleString('es-ES',{timeZone:'Europe/Madrid',dateStyle:'short',timeStyle:'short'});
 function stats(a){const r=a.map(o=>o.r).filter(x=>x!=null),g=r.filter(x=>x>0),p=r.filter(x=>x<0);let c=0,max=0,dd=0,w=0,l=0,mw=0,ml=0;
@@ -44,7 +47,7 @@ function dona(s){$('dona').innerHTML=s.n?`<svg class="dona" viewBox="0 0 42 42">
 let D=[];
 function lista(){const a=D.filter(o=>(!$('fs').value||o.simbolo==$('fs').value)&&(!$('fl').value||o.lado==$('fl').value)).reverse();
 $('ops').innerHTML='<tr><th>Cierre</th><th>Índice</th><th>Dirección</th><th>Entrada</th><th>Salida</th><th>Resultado</th></tr>'+(a.map(o=>`<tr><td>${fecha(o.cierre)}</td><td>${o.simbolo}</td><td>${o.lado=='BUY'?'Compra':'Venta'}</td><td>${o.entrada??'–'}</td><td>${o.salida??'–'}</td><td class="${cls(o.r)}">${sg(o.r)}${o.estimado?' *':''}</td></tr>`).join('')||'<tr><td colspan="6">Todavía no hay operaciones cerradas.</td></tr>')}
-fetch('datos.json?'+Date.now()).then(r=>r.json()).then(j=>{D=j.operaciones;const s=stats(D);
+abrir('datos.enc').then(b=>JSON.parse(new TextDecoder().decode(b))).then(j=>{D=j.operaciones;const s=stats(D);
 $('meta').textContent=`Cuenta ${j.cuenta=='LIVE'?'real':'demo'}. Actualizado: ${fecha(j.actualizado)}`+(D.some(o=>o.estimado)?'. * Resultado estimado por el signo (+1R o −1R).':'');
 const din=v=>v==null?'–':v.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+j.divisa;
 $('kpis').innerHTML=[['Saldo',din(j.saldo)],['Equidad',din(j.equidad)],['Resultado total',sg(s.t)],['Operaciones',s.n],['Aciertos',s.ac.toFixed(1)+'%'],['Profit factor',s.pf],['Ganancia media',sg(s.mg)],['Pérdida media',sg(s.mp)],['Peor caída',s.dd.toFixed(2)+'R'],['Mejor racha',s.mw+' ganadas'],['Peor racha',s.ml+' perdidas']].map(([n,v])=>`<div><span>${n}</span><b>${v}</b></div>`).join('');
