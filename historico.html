@@ -28,6 +28,8 @@ select{font:inherit;padding:6px 10px;margin:0 8px 8px 0;background:var(--bg);col
 <section class="box"><h2>Por mes</h2><div id="meses"></div></section></div>
 <div class="cols" id="grupos"></div>
 <section class="box" id="cierres"></section>
+<section class="box" id="noche"></section>
+<section class="box" id="comparar"></section>
 <p style="margin-top:24px">Registro histórico de la estrategia, distinto de las operaciones del bot. Resultados pasados, sin garantía de resultados futuros. No es asesoramiento financiero.</p>
 </main>
 <script src="candado.js"></script>
@@ -50,17 +52,19 @@ function dona(s){$('dona').innerHTML=s.n?`<svg class="dona" viewBox="0 0 42 42">
 const MESES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function cuando(v){if(typeof v=='number')return new Date(Math.round((v-25569)*864e5));const t=String(v??'').toLowerCase(),d=t.match(/(\d{1,2})\s*de/),m=MESES.findIndex(x=>t.includes(x)),a=t.match(/20\d\d/),h=t.match(/(\d{1,2}):(\d\d)/);
 return d&&a&&m>=0?new Date(Date.UTC(+a[0],m,+d[1],h?+h[1]:0,h?+h[2]:0)):null}
-function leer(wb){const ops=[],extra={abiertas:0,sin:0};
+function leer(wb){const ops=[],todas=[],extra={abiertas:0,sin:0};
 for(const s of ['US100','SP500']){if(!wb.Sheets[s])throw Error('Falta la hoja '+s);
 for(const f of XLSX.utils.sheet_to_json(wb.Sheets[s],{header:1,raw:true}).slice(1)){
 const [fecha,min,max,a,b,tipo,antes,p22,res,fin]=f,dia=cuando(fecha),t=String(tipo??'').trim().toUpperCase(),R=String(res??'').trim().toUpperCase();
 if(!dia)continue;if(t.includes('SIN PULLBACK')){extra.sin++;continue}
 const lado=t.startsWith('LONG')?'Compra':t.startsWith('SHORT')?'Venta':null;if(!lado)continue;
+const S=x=>String(x??'').trim().toUpperCase()=='SI';
+todas.push({simbolo:s,dia,cierre:cuando(fin),lado,min,max,p22:typeof p22=='number'?p22:null,antes:S(antes),tarde:!S(a)&&!S(b),r:R=='TP'?1:R=='SL'?-1:null});
 if(R!='TP'&&R!='SL'){if(!R)extra.abiertas++;continue}
 const si=x=>String(x??'').trim().toUpperCase()=='SI',momento=si(a)?'16-17h':si(b)?'17-18h':'+18h';
 ops.push({simbolo:s,dia,cierre:cuando(fin)||dia,lado,momento,r:R=='TP'?1:-1,rango:(max-min)/((max+min)/2),
 r22:momento=='+18h'?null:si(antes)?(R=='TP'?1:-1):typeof p22=='number'?(lado=='Compra'?p22-max:min-p22)/(max-min):null})}}
-return{ops:ops.sort((x,y)=>x.cierre-y.cierre),...extra}}
+return{ops:ops.sort((x,y)=>x.cierre-y.cierre),todas:todas.sort((x,y)=>x.dia-y.dia),...extra}}
 const txt=(d,f)=>d.toLocaleDateString('es-ES',{timeZone:'UTC',...f});
 function cuadroCierres(D){const T=['Mismo día','Día siguiente','Más tarde'],dmy=d=>txt(d,{day:'2-digit',month:'2-digit'});
 const tipo=o=>{const n=new Date(o.dia);n.setUTCHours(0,0,0,0);if(txt(o.cierre)==txt(n))return 0;do n.setUTCDate(n.getUTCDate()+1);while(n.getUTCDay()%6==0);return txt(o.cierre)==txt(n)?1:2};
@@ -68,13 +72,25 @@ const res=o=>`<td class="${cls(o.r)}">${o.r>0?'TP':'SL'}</td>`;
 const filas=T.map((t,i)=>{const v=D.filter(o=>tipo(o)==i),g=v.filter(o=>o.r>0).length;return `<tr><td>${t}</td><td>${v.length}</td><td class="up">${g}</td><td class="down">${v.length-g}</td><td>${v.length?Math.round(100*g/v.length):0}%</td></tr>`}).join('');
 const detalle=D.map(o=>`<tr><td>${o.simbolo}</td><td>${dmy(o.dia)}</td><td>${dmy(o.cierre)} ${o.cierre.toISOString().slice(11,16)}</td><td>${T[tipo(o)]}</td>${res(o)}</tr>`).reverse().join('');
 return `<h2>¿Cuándo se cerraron?</h2><table><tr><th>Cierre</th><th>Ops.</th><th>TP</th><th>SL</th><th>Aciertos</th></tr>${filas}</table><p>«Día siguiente» es el siguiente día de lunes a viernes.</p><details><summary>Ver las ${D.length} operaciones</summary><table><tr><th>Índice</th><th>Entrada</th><th>Cierre</th><th>Cuándo</th><th>Resultado</th></tr>${detalle}</table></details>`}
-function pintar({ops:D,abiertas,sin},riesgo){const s=stats(D),n=s.n,p=s.ac/100,z=1.96,den=1+z*z/n,c=(p+z*z/2/n)/den,e=z*Math.sqrt(p*(1-p)/n+z*z/4/n/n)/den;
+function cuadros22(T,riesgo){const num=v=>v.toLocaleString('es-ES',{maximumFractionDigits:1}),
+din=v=>v==null?'<td>–</td>':`<td class="${cls(Math.round(v))}">${v>0.5?'+':''}${Math.round(v).toLocaleString('es-ES')} $</td>`,
+dmy=d=>txt(d,{day:'2-digit',month:'2-digit'}),
+avance=o=>o.p22==null?null:(o.lado=='Compra'?o.p22-o.max:o.min-o.p22)/(o.max-o.min),
+fin=o=>o.r==null?null:o.r*riesgo,
+a22=o=>o.antes?fin(o):o.p22==null?null:avance(o)*riesgo,
+marca=o=>o.tarde?' *':'',
+totales=v=>{const c=v.filter(o=>o.r!=null&&a22(o)!=null);return{n:c.length,a:sum(c.map(a22)),f:sum(c.map(fin))}};
+const N=T.filter(o=>!o.antes),x=totales(N),y=totales(T);
+const nota='<p>* Entrada posterior a las 18:00 sin hora registrada: puede que no estuviera abierta a las 22:00. Sin spread, comisiones ni swap.</p>';
+$('noche').innerHTML=`<h2>Operaciones no cerradas antes de las 22:00</h2><table><tr><th>Entrada</th><th>Índice</th><th>Lado</th><th>Mínimo</th><th>Máximo</th><th>Precio 22:00</th><th>Avance</th><th>$ a las 22:00</th><th>Final</th></tr>${N.map(o=>{const a=avance(o);return `<tr><td>${dmy(o.dia)}${marca(o)}</td><td>${o.simbolo}</td><td>${o.lado}</td><td>${num(o.min)}</td><td>${num(o.max)}</td><td>${o.p22==null?'–':num(o.p22)}</td><td>${a==null?'–':Math.round(Math.abs(a)*100)+'% al '+(a>=0?'TP':'SL')}</td>${din(a22(o))}<td>${o.r==null?'Abierta':o.r>0?'TP':'SL'}</td></tr>`}).join('')}<tr><th colspan="7">Total de ${x.n} cerradas con precio a las 22:00</th>${din(x.a)}${din(x.f)}</tr></table>${nota}`;
+$('comparar').innerHTML=`<h2>Cerrar a las 22:00 frente a dejar correr</h2><table><tr><th>Entrada</th><th>Índice</th><th>Lado</th><th>Cerrando a las 22:00</th><th>Dejando correr</th></tr>${T.map(o=>`<tr><td>${dmy(o.dia)}${marca(o)}</td><td>${o.simbolo}</td><td>${o.lado}</td>${din(a22(o))}${o.r==null?'<td>Abierta</td>':din(fin(o))}</tr>`).join('')}<tr><th colspan="3">Total de ${y.n} operaciones comparables</th>${din(y.a)}${din(y.f)}</tr></table><p>Si cerró antes de las 22:00, las dos cifras son iguales. Los totales excluyen las abiertas y las que no tienen precio.</p>${nota}`}
+function pintar({ops:D,todas,abiertas,sin},riesgo){const s=stats(D),n=s.n,p=s.ac/100,z=1.96,den=1+z*z/n,c=(p+z*z/2/n)/den,e=z*Math.sqrt(p*(1-p)/n+z*z/4/n/n)/den;
 if(!n)throw Error('El Excel no tiene operaciones cerradas');
 const dias=D.map(o=>o.dia).sort((a,b)=>a-b);
 $('meta').textContent=`Del ${txt(dias[0])} al ${txt(dias[n-1])}. ${abiertas} abiertas y ${sin} sin ejecución, no incluidas.`;
 const k=D.filter(o=>o.r22!=null);
 $('kpis').innerHTML=[['Resultado total',sg(s.t)],['Operaciones',n],['Aciertos',s.ac.toFixed(1)+'%'],['Estimado con '+riesgo+' $ por operación',(s.t*riesgo).toLocaleString('es-ES')+' $'],['Factor de beneficio',s.pf],['Expectativa por operación',sg(s.t/n)],['Peor caída',s.dd+'R'],['Peor racha',s.ml+' SL seguidos'],['Intervalo 95% de acierto',Math.round(100*(c-e))+'–'+Math.round(100*(c+e))+'%']].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
-curva(D);dona(s);$('cierres').innerHTML=cuadroCierres(D);
+curva(D);dona(s);cuadros22(todas,riesgo);$('cierres').innerHTML=cuadroCierres(D);
 barras('indices',D,o=>o.simbolo);barras('lado',D,o=>o.lado);barras('meses',D,o=>txt(o.cierre,{month:'short',year:'2-digit'}));
 barras('momento',[...D].sort((a,b)=>a.momento.localeCompare(b.momento,'es',{numeric:true})),o=>o.momento);
 barras('semana',[...D].sort((a,b)=>a.dia.getUTCDay()-b.dia.getUTCDay()),o=>txt(o.dia,{weekday:'short'}));
